@@ -1,0 +1,156 @@
+"""Command line interface."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from datetime import datetime
+
+from . import __version__, config as config_module, render, sources, store
+from .rank import rank
+from .summarize import available, summarize
+
+HARD_CAP = 10
+QUERY_MIN_STARS = 3
+
+
+def _fail(message: str) -> int:
+    print(f"error: {message}", file=sys.stderr)
+    return 1
+
+
+def cmd_init(args: argparse.Namespace) -> int:
+    try:
+        path = config_module.write_default()
+    except FileExistsError:
+        return _fail(f"config already exists at {config_module.CONFIG_PATH}")
+    print(f"wrote {path}")
+    print("next: export DOWSE_API_KEY=... (optional) and export GITHUB_TOKEN=... (recommended)")
+    return 0
+
+
+def cmd_doctor(args: argparse.Namespace) -> int:
+    cfg = config_module.load()
+    checks = [
+        ("python", sys.version_info >= (3, 10), sys.version.split()[0]),
+        ("config", os.path.exists(config_module.CONFIG_PATH), config_module.CONFIG_PATH),
+        ("llm key", available(cfg), f"{cfg['llm']['api_key_env']} -> {cfg['llm']['base_url']}"),
+        ("github token", bool(os.environ.get(cfg["github"]["token_env"])), cfg["github"]["token_env"]),
+        ("report dir", os.path.isdir(cfg["output"]["report_dir"]), cfg["output"]["report_dir"]),
+    ]
+    fatal = 0
+    for name, ok, detail in checks:
+        print(f"[{'ok' if ok else 'warn'}] {name}: {detail}")
+        if not ok and name in {"python", "config"}:
+            fatal += 1
+    print("\nllm key and github token are both optional.")
+    return 1 if fatal else 0
+
+
+def cmd_prune(args: argparse.Namespace) -> int:
+    print(f"cleared {store.prune(store.connect())} seen entries")
+    return 0
+
+
+def cmd_history(args: argparse.Namespace) -> int:
+    rows = store.history(store.connect(), args.limit)
+    if not rows:
+        print("no reports yet")
+        return 0
+    for path, stamp, found in rows:
+        print(f"{stamp[:19]}  {found:>3} tools  {path}")
+    return 0
+
+
+def cmd_run(args: argparse.Namespace) -> int:
+    cfg = config_module.load()
+    if args.max is not None:
+        cfg["output"]["max_tools"] = min(args.max, HARD_CAP)
+    if args.min_stars is not None:
+        cfg["github"]["min_stars"] = args.min_stars
+    if args.max_stars is not None:
+        cfg["github"]["max_stars"] = args.max_stars
+    if args.no_summary:
+        cfg["output"]["summarize"] = False
+
+    queries = [q.strip() for q in (args.query or []) if q.strip()]
+    if queries and args.min_stars is None:
+        cfg["github"]["min_stars"] = min(cfg["github"]["min_stars"], QUERY_MIN_STARS)
+
+    now = datetime.now()
+    connection = store.connect()
+    seen = lambda url: store.is_seen(connection, url)  # noqa: E731
+
+    if queries:
+        print(f"searching: {', '.join(queries)}")
+    else:
+        print(
+            f"collecting ({cfg['sources']['per_run_topics']} topics, "
+            f"{cfg['sources']['per_run_keywords']} keywords, plus feeds)"
+        )
+
+    ranked = rank(sources.collect(cfg, now, queries or None), cfg, now, seen)
+    picked = ranked[: cfg["output"]["max_tools"]]
+    if not picked:
+        print("nothing new matched the filters")
+        return 0
+
+    use_llm = cfg["output"]["summarize"] and available(cfg)
+    summaries = []
+    for item in picked:
+        if use_llm:
+            print(f"summarizing {item['name']}")
+            summaries.append(summarize(cfg, item))
+        else:
+            summaries.append("")
+
+    render.terminal(picked, summaries)
+    body = render.markdown(picked, summaries, now, " / ".join(queries))
+    path = render.write(cfg["output"]["report_dir"], body, now)
+    for item in picked:
+        store.mark_seen(connection, item["url"])
+    connection.commit()
+    store.record_report(connection, path, len(picked))
+    print(f"report: {path}")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="dowse",
+        description="Discover new security, hardware and reverse-engineering tools on demand.",
+    )
+    parser.add_argument("--version", action="version", version=f"dowse {__version__}")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    run = sub.add_parser("run", help=f"discover up to {HARD_CAP} new tools and write a report")
+    run.add_argument("-n", "--max", type=int, help=f"how many tools (default 10, cap {HARD_CAP})")
+    run.add_argument("-q", "--query", action="append", metavar="TERM",
+                     help="search a specific term instead of the rotation, repeatable")
+    run.add_argument("--min-stars", type=int, help="override the minimum GitHub stars")
+    run.add_argument("--max-stars", type=int, help="override the maximum GitHub stars")
+    run.add_argument("--no-summary", action="store_true", help="skip the model summaries")
+    run.set_defaults(func=cmd_run)
+
+    sub.add_parser("init", help="write the default config").set_defaults(func=cmd_init)
+    sub.add_parser("doctor", help="check environment and configuration").set_defaults(func=cmd_doctor)
+    sub.add_parser("prune", help="forget every URL already reported").set_defaults(func=cmd_prune)
+
+    history = sub.add_parser("history", help="list past reports")
+    history.add_argument("-l", "--limit", type=int, default=20)
+    history.set_defaults(func=cmd_history)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        return args.func(args)
+    except KeyboardInterrupt:
+        print("\ninterrupted")
+        return 130
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
