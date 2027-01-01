@@ -186,6 +186,17 @@ Any OpenAI-compatible `/chat/completions` endpoint works. Point `llm.base_url`,
 `llm.model` and `llm.api_key_env` at your provider, or set `llm.enabled` to
 `false` to turn briefs off entirely.
 
+`llm.providers` takes an ordered list and is tried before the single settings.
+A failed call moves to the next provider, so a rate limit or an outage on one
+provider does not lose the run.
+
+    "llm": {
+      "providers": [
+        {"base_url": "https://api.venice.ai/api/v1", "model": "deepseek-v4-flash", "api_key_env": "DOWSE_API_KEY"},
+        {"base_url": "https://api.groq.com/openai/v1", "model": "llama-3.3-70b-versatile", "api_key_env": "GROQ_API_KEY"}
+      ]
+    }
+
 ## Limits and caveats
 
 - The briefs are written by a model. They describe what a tool claims to do, not

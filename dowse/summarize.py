@@ -1,4 +1,4 @@
-"""Beginner-friendly brief per tool, from any OpenAI-compatible endpoint."""
+"""Beginner-friendly brief per tool, with provider fallback."""
 
 from __future__ import annotations
 
@@ -18,39 +18,62 @@ PROMPT = (
 )
 
 
-def available(config: dict) -> bool:
-    """True when an endpoint, a model and a key are all present."""
+def _providers(config: dict) -> list[dict]:
+    """Usable providers in priority order. Empty when none is configured."""
     llm = config["llm"]
     if not llm.get("enabled", True):
-        return False
-    if not llm.get("base_url") or not llm.get("model"):
-        return False
-    return bool(os.environ.get(llm.get("api_key_env", ""), "").strip())
+        return []
+
+    usable: list[dict] = []
+    for provider in llm.get("providers", []):
+        if not provider.get("base_url") or not provider.get("model"):
+            continue
+        if not os.environ.get(provider.get("api_key_env", ""), "").strip():
+            continue
+        usable.append(provider)
+
+    if not usable and llm.get("base_url") and llm.get("model"):
+        if os.environ.get(llm.get("api_key_env", ""), "").strip():
+            usable.append(llm)
+    return usable
+
+
+def available(config: dict) -> bool:
+    """True when at least one provider has an endpoint, model and key."""
+    return bool(_providers(config))
+
+
+def _call(provider: dict, prompt: str) -> str:
+    key = os.environ[provider["api_key_env"]].strip()
+    payload = {
+        "model": provider["model"],
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": 0.3,
+    }
+    reply = http.post_json(
+        provider["base_url"].rstrip("/") + "/chat/completions",
+        payload,
+        {"Authorization": f"Bearer {key}"},
+    )
+    return reply["choices"][0]["message"]["content"].strip()  # type: ignore[index]
 
 
 def summarize(config: dict, item: dict) -> str:
-    llm = config["llm"]
-    if not available(config):
+    providers = _providers(config)
+    if not providers:
         return "(no LLM configured, summary skipped)"
 
-    key = os.environ[llm["api_key_env"]].strip()
     prompt = PROMPT.format(
         name=item["name"],
         url=item["url"],
         description=item["description"] or "-",
         category=item["category"],
     )
-    payload = {
-        "model": llm["model"],
-        "messages": [{"role": "user", "content": prompt}],
-        "temperature": 0.3,
-    }
-    try:
-        reply = http.post_json(
-            llm["base_url"].rstrip("/") + "/chat/completions",
-            payload,
-            {"Authorization": f"Bearer {key}"},
-        )
-        return reply["choices"][0]["message"]["content"].strip()  # type: ignore[index]
-    except Exception as exc:
-        return f"(summary failed: {exc})"
+
+    last = "unknown error"
+    for provider in providers:
+        try:
+            return _call(provider, prompt)
+        except Exception as exc:
+            last = f"{provider.get('model', '?')}: {exc}"
+    return f"(summary failed: {last})"

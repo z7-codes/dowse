@@ -43,6 +43,7 @@ DEFAULTS: dict = {
         "base_url": "https://api.venice.ai/api/v1",
         "model": "deepseek-v4-flash",
         "api_key_env": "DOWSE_API_KEY",
+        "providers": [],
     },
     "github": {
         "token_env": "GITHUB_TOKEN",
