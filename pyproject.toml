@@ -27,3 +27,6 @@ include = ["dowse*"]
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
