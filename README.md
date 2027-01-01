@@ -11,7 +11,7 @@
 
 <p align="center">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-0B0C0E?style=flat-square&labelColor=E8A33D">
-  <img alt="Tests 6 passing" src="https://img.shields.io/badge/tests-6%20passing-0B0C0E?style=flat-square&labelColor=E8A33D">
+  <a href="https://github.com/z7-codes/dowse/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/z7-codes/dowse/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="License MIT" src="https://img.shields.io/badge/license-MIT-0B0C0E?style=flat-square&labelColor=E8A33D">
   <img alt="No telemetry" src="https://img.shields.io/badge/telemetry-none-0B0C0E?style=flat-square&labelColor=E8A33D">
 </p>
