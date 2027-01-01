@@ -146,6 +146,8 @@ Up to three watches run per invocation. `watch run` accepts the same overrides a
 | `dowse init` | write the default config |
 | `dowse doctor` | check Python, config, key and report directory |
 | `dowse history` | list previous reports |
+| `dowse show` | print the newest report |
+| `dowse open` | open the newest report |
 | `dowse prune` | clear the seen-URL database |
 
 Results are capped at 10 per run. `run` samples a rotating slice of the topic and
@@ -165,6 +167,9 @@ Every brief is stored in the local SQLite database keyed by repository URL, so a
 Each entry carries a link, the star count, the source, and five labelled lines:
 what it is, what you can do with it, advantage, limitation, legal status. Reports
 are plain markdown, one file per run, timestamped.
+
+`dowse show` prints the newest report to the terminal, `dowse open` hands it to
+the system viewer. `dowse history` lists the older ones.
 
 ## Configuration
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import subprocess
 import sys
 from datetime import datetime
 
@@ -214,6 +215,33 @@ def cmd_watch_run(args: argparse.Namespace) -> int:
     return _execute(cfg, terms[:WATCH_MAX_TERMS], connection, args)
 
 
+def _latest(connection) -> str | None:
+    rows = store.history(connection, 1)
+    return rows[0][0] if rows else None
+
+
+def cmd_show(args: argparse.Namespace) -> int:
+    path = _latest(store.connect())
+    if not path:
+        return _fail("no reports yet")
+    if not os.path.exists(path):
+        return _fail(f"missing report: {path}")
+    with open(path, encoding="utf-8") as handle:
+        print(handle.read())
+    return 0
+
+
+def cmd_open(args: argparse.Namespace) -> int:
+    path = _latest(store.connect())
+    if not path:
+        return _fail("no reports yet")
+    if not os.path.exists(path):
+        return _fail(f"missing report: {path}")
+    subprocess.run(["xdg-open", path], check=False)
+    print(path)
+    return 0
+
+
 def _run_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("-n", "--max", type=int, help=f"how many tools (default 10, cap {HARD_CAP})")
     parser.add_argument("-p", "--pack", metavar="NAME", help="topic pack: web, hardware, mobile, reverse, all")
@@ -265,6 +293,12 @@ def build_parser() -> argparse.ArgumentParser:
     watch_run = watch_sub.add_parser("run", help="run the saved searches")
     _run_args(watch_run)
     watch_run.set_defaults(func=cmd_watch_run)
+
+    show = sub.add_parser("show", help="print the newest report")
+    show.set_defaults(func=cmd_show)
+
+    open_cmd = sub.add_parser("open", help="open the newest report")
+    open_cmd.set_defaults(func=cmd_open)
 
     return parser
 
