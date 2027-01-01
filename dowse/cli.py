@@ -120,7 +120,7 @@ def _execute(cfg: dict, queries: list[str], connection, args: argparse.Namespace
             print(
                 f"collecting pack {cfg['sources']['pack']} "
                 f"({cfg['sources']['per_run_topics']} topics, "
-                f"{cfg['sources']['per_run_keywords']} keywords, plus feeds)"
+                f"{cfg['sources']['per_run_keywords']} keywords)"
             )
 
     ranked = rank(sources.collect(cfg, now, queries or None), cfg, now, seen)
