@@ -29,9 +29,16 @@ def keep(item: dict, config: dict, now: datetime, seen) -> bool:
         return False
     if item.get("stars", 0) > config["github"].get("max_stars", 10**9):
         return False
+
     created = item.get("created")
     if created and (now.date() - created).days > config["github"]["max_age_days"]:
         return False
+
+    pushed = item.get("pushed")
+    limit = config["github"].get("max_push_age_days")
+    if pushed and limit and (now.date() - pushed).days > limit:
+        return False
+
     if not item.get("description"):
         return False
     return not JUNK_NAME.search(item["name"])

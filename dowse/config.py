@@ -21,7 +21,8 @@ DEFAULTS: dict = {
         "token_env": "GITHUB_TOKEN",
         "min_stars": 15,
         "max_stars": 100,
-        "max_age_days": 400,
+        "max_age_days": 1500,
+        "max_push_age_days": 120,
         "lookback_days": 90,
     },
     "sources": {

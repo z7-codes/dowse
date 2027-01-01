@@ -71,6 +71,8 @@ def cmd_run(args: argparse.Namespace) -> int:
         cfg["github"]["min_stars"] = args.min_stars
     if args.max_stars is not None:
         cfg["github"]["max_stars"] = args.max_stars
+    if args.max_push_age is not None:
+        cfg["github"]["max_push_age_days"] = args.max_push_age
     if args.no_summary:
         cfg["output"]["summarize"] = False
 
@@ -130,7 +132,9 @@ def build_parser() -> argparse.ArgumentParser:
                      help="search a specific term instead of the rotation, repeatable")
     run.add_argument("--min-stars", type=int, help="override the minimum GitHub stars")
     run.add_argument("--max-stars", type=int, help="override the maximum GitHub stars")
-    run.add_argument("--no-summary", action="store_true", help="skip the model summaries")
+    run.add_argument("--max-push-age", type=int, metavar="DAYS",
+                     help="reject repos with no push in this many days")
+    run.add_argument("--no-summary", action="store_true", help="skip the model briefs")
     run.set_defaults(func=cmd_run)
 
     sub.add_parser("init", help="write the default config").set_defaults(func=cmd_init)

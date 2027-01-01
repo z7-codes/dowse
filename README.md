@@ -97,6 +97,9 @@ three terms per run.
 The star ceiling still applies in search mode, so raise it with `--max-stars`
 when a narrow term returns too few hits.
 
+`max_push_age_days` (default 120) also applies: a repository with no push in that many days is dropped, because a dead tool wastes more time than an unknown one.
+
+
 ## Commands
 
 | Command | Effect |
@@ -104,6 +107,7 @@ when a narrow term returns too few hits.
 | `dowse run` | discover, rank, brief, write a report |
 | `dowse run -q TERM` | search one term instead of the rotation |
 | `dowse run -n 5` | fewer results |
+| `dowse run --max-push-age 60` | reject repos with no recent push |
 | `dowse run --no-summary` | skip the model briefs |
 | `dowse init` | write the default config |
 | `dowse doctor` | check Python, config, key and report directory |

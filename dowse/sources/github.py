@@ -32,6 +32,7 @@ def _item(raw: dict, category: str) -> dict:
         "description": raw.get("description") or "",
         "stars": raw.get("stargazers_count", 0),
         "created": date.fromisoformat(raw["created_at"][:10]),
+        "pushed": date.fromisoformat(raw["pushed_at"][:10]),
         "boost": 0.0,
         "archived": bool(raw.get("archived")),
         "fork": bool(raw.get("fork")),
@@ -46,7 +47,7 @@ def _pairs(config: dict, now: datetime, queries: list[str] | None, since: str) -
     topics = rotate(config["sources"]["topics"], config["sources"]["per_run_topics"], now)
     keywords = rotate(config["sources"]["keywords"], config["sources"]["per_run_keywords"], now)
     pairs = [(f"topic:{topic} pushed:>{since}", topic) for topic in topics]
-    pairs += [(f"{word} pushed:>{since}", "keyword") for word in keywords]
+    pairs += [(f"{word} pushed:>{since}", "keyword") for keyword in keywords]
     return pairs
 
 

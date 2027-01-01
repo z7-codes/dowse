@@ -3,10 +3,17 @@ from datetime import datetime, timedelta
 from dowse.rank import JUNK_NAME, keep, rank, score
 
 NOW = datetime(2026, 1, 1, 12, 0, 0)
-CONFIG = {"github": {"min_stars": 15, "max_stars": 100, "max_age_days": 1500}}
+CONFIG = {
+    "github": {
+        "min_stars": 15,
+        "max_stars": 100,
+        "max_age_days": 1500,
+        "max_push_age_days": 120,
+    }
+}
 
 
-def make(stars=50, age=30, name="owner/tool", description="does a thing"):
+def make(stars=50, age=30, name="owner/tool", description="does a thing", pushed_age=5):
     return {
         "source": "github",
         "category": "security",
@@ -15,6 +22,7 @@ def make(stars=50, age=30, name="owner/tool", description="does a thing"):
         "description": description,
         "stars": stars,
         "created": (NOW - timedelta(days=age)).date(),
+        "pushed": (NOW - timedelta(days=pushed_age)).date(),
         "boost": 0.0,
         "archived": False,
         "fork": False,
@@ -43,6 +51,11 @@ def test_low_star_and_stale_repos_are_rejected():
 
 def test_high_star_repos_are_rejected():
     assert not keep(make(stars=5000), CONFIG, NOW, never_seen)
+
+
+def test_repo_without_recent_push_is_rejected():
+    assert not keep(make(pushed_age=400), CONFIG, NOW, never_seen)
+    assert keep(make(pushed_age=10), CONFIG, NOW, never_seen)
 
 
 def test_missing_description_is_rejected():
