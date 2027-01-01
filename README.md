@@ -98,6 +98,19 @@ three terms per run.
 The star ceiling still applies in search mode, so raise it with `--max-stars`
 when a narrow term returns too few hits.
 
+## Packs
+
+A pack is a preset topic list. `-p` swaps it in for one run without touching the
+config, and disables the generic feeds so results stay on topic.
+
+    dowse packs                  # list packs and mark the configured one
+    dowse run -p hardware
+    dowse run -p mobile -n 5
+    dowse run -p reverse --json
+
+Available packs: `web`, `hardware`, `mobile`, `reverse`, `all`. Set the default in
+the config with `sources.pack`.
+
 ## Watches
 
 A watch is a saved search. `watch run` executes the saved terms and only reports
@@ -125,6 +138,8 @@ Up to three watches run per invocation. `watch run` accepts the same overrides a
 | `dowse run --max-push-age 60` | reject repos with no recent push |
 | `dowse run --refresh` | regenerate cached briefs |
 | `dowse run --json` | emit JSON and write a .json report |
+| `dowse run -p hardware` | use a topic pack for this run |
+| `dowse packs` | list packs |
 | `dowse watch add TERM` | save a search term |
 | `dowse watch run` | run the saved searches |
 | `dowse run --no-summary` | skip the model briefs |

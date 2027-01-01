@@ -7,7 +7,11 @@ from .naming import repo_key
 
 
 def collect(config: dict, now, queries: list[str] | None = None) -> list[dict]:
-    """Collect a pool. With queries, only the explicit search runs."""
+    """Collect a pool.
+
+    Explicit queries and a non-default pack both run GitHub only, because the
+    generic feeds do not know which pack is active.
+    """
     pool: list[dict] = []
     seen_keys: set[str] = set()
 
@@ -19,8 +23,11 @@ def collect(config: dict, now, queries: list[str] | None = None) -> list[dict]:
                 pool.append(item)
 
     add(github.collect(config, now, queries))
-    if queries:
+
+    feeds = not queries and config["sources"].get("pack", "all") == "all"
+    if not feeds:
         return pool
+
     if config["sources"]["hackernews"]:
         add(hackernews.collect(config, now))
     if config["sources"]["lobsters"]:

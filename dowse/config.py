@@ -10,6 +10,33 @@ CONFIG_DIR = os.path.expanduser("~/.config/dowse")
 CONFIG_PATH = os.path.join(CONFIG_DIR, "config.json")
 DATA_DIR = os.path.expanduser("~/.local/share/dowse")
 
+PACKS: dict[str, list[str]] = {
+    "web": [
+        "security", "pentesting", "web-security", "bug-bounty", "osint",
+        "graphql", "api-security", "http", "recon",
+    ],
+    "hardware": [
+        "firmware", "hardware-hacking", "bios", "uefi", "jtag", "spi-flash",
+        "bios-unlock", "embedded", "sdr", "rfid", "nfc", "smartcard", "thinkpad",
+    ],
+    "mobile": [
+        "android", "frida", "xposed", "jailbreak", "ios", "emulation",
+        "reverse-engineering", "frida-scripts",
+    ],
+    "reverse": [
+        "reverse-engineering", "ghidra", "ida", "disassembler", "decompiler",
+        "binary-analysis", "malware-analysis", "shellcode",
+    ],
+    "all": [
+        "security", "pentesting", "osint", "bug-bounty", "red-team",
+        "reverse-engineering", "network-security", "malware-analysis",
+        "web-security", "forensics", "exploit", "firmware", "hardware-hacking",
+        "bios", "uefi", "jtag", "spi-flash", "bios-unlock", "android", "frida",
+        "xposed", "jailbreak", "ios", "emulation", "drm", "sdr", "rfid", "nfc",
+        "smartcard", "ctf", "shellcode", "keygen", "embedded", "thinkpad",
+    ],
+}
+
 DEFAULTS: dict = {
     "llm": {
         "enabled": True,
@@ -26,15 +53,9 @@ DEFAULTS: dict = {
         "lookback_days": 90,
     },
     "sources": {
-        "topics": [
-            "security", "pentesting", "osint", "bug-bounty", "red-team",
-            "reverse-engineering", "network-security", "malware-analysis",
-            "web-security", "forensics", "exploit", "firmware",
-            "hardware-hacking", "bios", "uefi", "jtag", "spi-flash",
-            "bios-unlock", "android", "frida", "xposed", "jailbreak", "ios",
-            "emulation", "drm", "sdr", "rfid", "nfc", "smartcard", "ctf",
-            "shellcode", "keygen", "embedded", "thinkpad",
-        ],
+        "pack": "all",
+        "packs": PACKS,
+        "topics": PACKS["all"],
         "keywords": [
             "bios unlock", "ec firmware", "spi programmer", "uefi bypass",
             "bootkit", "icloud bypass", "android frp", "drm removal",
@@ -62,6 +83,16 @@ def _merge(base: dict, override: dict) -> dict:
         else:
             merged[key] = value
     return merged
+
+
+def apply_pack(config: dict, name: str) -> bool:
+    """Replace the topic list with a named pack. False when unknown."""
+    topics = config["sources"].get("packs", PACKS).get(name)
+    if topics is None:
+        return False
+    config["sources"]["pack"] = name
+    config["sources"]["topics"] = list(topics)
+    return True
 
 
 def load(path: str = CONFIG_PATH) -> dict:

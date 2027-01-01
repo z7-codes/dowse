@@ -47,7 +47,7 @@ def _pairs(config: dict, now: datetime, queries: list[str] | None, since: str) -
     topics = rotate(config["sources"]["topics"], config["sources"]["per_run_topics"], now)
     keywords = rotate(config["sources"]["keywords"], config["sources"]["per_run_keywords"], now)
     pairs = [(f"topic:{topic} pushed:>{since}", topic) for topic in topics]
-    pairs += [(f"{word} pushed:>{since}", "keyword") for keyword in keywords]
+    pairs += [(f"{word} pushed:>{since}", "keyword") for word in keywords]
     return pairs
 
 

@@ -50,6 +50,14 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     return 1 if fatal else 0
 
 
+def cmd_packs(args: argparse.Namespace) -> int:
+    cfg = config_module.load()
+    for name, topics in cfg["sources"]["packs"].items():
+        marker = "*" if name == cfg["sources"]["pack"] else " "
+        print(f"{marker} {name:<10} {len(topics)} topics")
+    return 0
+
+
 def cmd_prune(args: argparse.Namespace) -> int:
     print(f"cleared {store.prune(store.connect())} seen entries and the brief cache")
     return 0
@@ -79,7 +87,11 @@ def _brief(cfg: dict, item: dict, connection, refresh: bool) -> str:
     return text
 
 
-def _apply_overrides(cfg: dict, args: argparse.Namespace) -> None:
+def _load_config(args: argparse.Namespace) -> dict:
+    cfg = config_module.load()
+    config_module.apply_pack(cfg, cfg["sources"].get("pack", "all"))
+    if getattr(args, "pack", None):
+        config_module.apply_pack(cfg, args.pack)
     if args.max is not None:
         cfg["output"]["max_tools"] = min(args.max, HARD_CAP)
     if args.min_stars is not None:
@@ -90,6 +102,7 @@ def _apply_overrides(cfg: dict, args: argparse.Namespace) -> None:
         cfg["github"]["max_push_age_days"] = args.max_push_age
     if args.no_summary:
         cfg["output"]["summarize"] = False
+    return cfg
 
 
 def _execute(cfg: dict, queries: list[str], connection, args: argparse.Namespace) -> int:
@@ -105,7 +118,8 @@ def _execute(cfg: dict, queries: list[str], connection, args: argparse.Namespace
             print(f"searching: {', '.join(queries)}")
         else:
             print(
-                f"collecting ({cfg['sources']['per_run_topics']} topics, "
+                f"collecting pack {cfg['sources']['pack']} "
+                f"({cfg['sources']['per_run_topics']} topics, "
                 f"{cfg['sources']['per_run_keywords']} keywords, plus feeds)"
             )
 
@@ -150,8 +164,9 @@ def _execute(cfg: dict, queries: list[str], connection, args: argparse.Namespace
 
 
 def cmd_run(args: argparse.Namespace) -> int:
-    cfg = config_module.load()
-    _apply_overrides(cfg, args)
+    if args.pack and args.pack not in config_module.PACKS:
+        return _fail(f"unknown pack: {args.pack}")
+    cfg = _load_config(args)
     queries = [q.strip() for q in (args.query or []) if q.strip()]
     return _execute(cfg, queries, store.connect(), args)
 
@@ -185,7 +200,7 @@ def cmd_watch_rm(args: argparse.Namespace) -> int:
     connection = store.connect()
     removed = [i for i in args.id if store.remove_watch(connection, i)]
     print(f"removed {len(removed)} watch(es)")
-    return 0
+    return 0 if removed else 1
 
 
 def cmd_watch_run(args: argparse.Namespace) -> int:
@@ -193,8 +208,7 @@ def cmd_watch_run(args: argparse.Namespace) -> int:
     terms = store.watch_terms(connection)
     if not terms:
         return _fail("no watches yet, add one with: dowse watch add \"term\"")
-    cfg = config_module.load()
-    _apply_overrides(cfg, args)
+    cfg = _load_config(args)
     if len(terms) > WATCH_MAX_TERMS:
         print(f"using the first {WATCH_MAX_TERMS} watches")
     return _execute(cfg, terms[:WATCH_MAX_TERMS], connection, args)
@@ -202,6 +216,7 @@ def cmd_watch_run(args: argparse.Namespace) -> int:
 
 def _run_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("-n", "--max", type=int, help=f"how many tools (default 10, cap {HARD_CAP})")
+    parser.add_argument("-p", "--pack", metavar="NAME", help="topic pack: web, hardware, mobile, reverse, all")
     parser.add_argument("--min-stars", type=int, help="override the minimum GitHub stars")
     parser.add_argument("--max-stars", type=int, help="override the maximum GitHub stars")
     parser.add_argument("--max-push-age", type=int, metavar="DAYS",
@@ -227,6 +242,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("init", help="write the default config").set_defaults(func=cmd_init)
     sub.add_parser("doctor", help="check environment and configuration").set_defaults(func=cmd_doctor)
+    sub.add_parser("packs", help="list topic packs").set_defaults(func=cmd_packs)
     sub.add_parser("prune", help="forget every URL already reported").set_defaults(func=cmd_prune)
 
     history = sub.add_parser("history", help="list past reports")
