@@ -9,6 +9,7 @@ from datetime import datetime
 
 from . import __version__, config as config_module, render, sources, store
 from .rank import rank
+from .sources.naming import repo_key
 from .summarize import available, summarize
 
 HARD_CAP = 10
@@ -65,13 +66,14 @@ def cmd_history(args: argparse.Namespace) -> int:
 
 def _brief(cfg: dict, item: dict, connection, refresh: bool) -> str:
     """Return a brief, reusing the cached one unless a refresh is requested."""
+    key = repo_key(item["url"])
     if not refresh:
-        cached = store.get_brief(connection, item["url"])
+        cached = store.get_brief(connection, key)
         if cached:
             return cached
     text = summarize(cfg, item)
     if not text.startswith("("):
-        store.set_brief(connection, item["url"], text)
+        store.set_brief(connection, key, text)
         connection.commit()
     return text
 
@@ -95,7 +97,7 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     now = datetime.now()
     connection = store.connect()
-    seen = lambda url: store.is_seen(connection, url)  # noqa: E731
+    seen = lambda url: store.is_seen(connection, repo_key(url))  # noqa: E731
     quiet = args.json
 
     if not quiet:
@@ -116,7 +118,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     use_llm = cfg["output"]["summarize"] and available(cfg)
     summaries = []
     for item in picked:
-        cached = None if args.refresh else store.get_brief(connection, item["url"])
+        cached = None if args.refresh else store.get_brief(connection, repo_key(item["url"]))
         if cached:
             summaries.append(cached)
             continue
@@ -136,7 +138,7 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     path = render.write(cfg["output"]["report_dir"], body, now, suffix)
     for item in picked:
-        store.mark_seen(connection, item["url"])
+        store.mark_seen(connection, repo_key(item["url"]))
     connection.commit()
     store.record_report(connection, path, len(picked))
 

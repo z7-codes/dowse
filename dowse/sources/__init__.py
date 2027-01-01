@@ -3,17 +3,19 @@
 from __future__ import annotations
 
 from . import github, hackernews, lobsters
+from .naming import repo_key
 
 
 def collect(config: dict, now, queries: list[str] | None = None) -> list[dict]:
     """Collect a pool. With queries, only the explicit search runs."""
     pool: list[dict] = []
-    seen_urls: set[str] = set()
+    seen_keys: set[str] = set()
 
     def add(items: list[dict]) -> None:
         for item in items:
-            if item["url"] not in seen_urls:
-                seen_urls.add(item["url"])
+            key = repo_key(item["url"])
+            if key not in seen_keys:
+                seen_keys.add(key)
                 pool.append(item)
 
     add(github.collect(config, now, queries))
