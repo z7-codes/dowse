@@ -14,6 +14,7 @@ from .summarize import available, summarize
 
 HARD_CAP = 10
 QUERY_MIN_STARS = 3
+WATCH_MAX_TERMS = 3
 
 
 def _fail(message: str) -> int:
@@ -78,8 +79,7 @@ def _brief(cfg: dict, item: dict, connection, refresh: bool) -> str:
     return text
 
 
-def cmd_run(args: argparse.Namespace) -> int:
-    cfg = config_module.load()
+def _apply_overrides(cfg: dict, args: argparse.Namespace) -> None:
     if args.max is not None:
         cfg["output"]["max_tools"] = min(args.max, HARD_CAP)
     if args.min_stars is not None:
@@ -91,12 +91,12 @@ def cmd_run(args: argparse.Namespace) -> int:
     if args.no_summary:
         cfg["output"]["summarize"] = False
 
-    queries = [q.strip() for q in (args.query or []) if q.strip()]
+
+def _execute(cfg: dict, queries: list[str], connection, args: argparse.Namespace) -> int:
     if queries and args.min_stars is None:
         cfg["github"]["min_stars"] = min(cfg["github"]["min_stars"], QUERY_MIN_STARS)
 
     now = datetime.now()
-    connection = store.connect()
     seen = lambda url: store.is_seen(connection, repo_key(url))  # noqa: E731
     quiet = args.json
 
@@ -149,6 +149,68 @@ def cmd_run(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_run(args: argparse.Namespace) -> int:
+    cfg = config_module.load()
+    _apply_overrides(cfg, args)
+    queries = [q.strip() for q in (args.query or []) if q.strip()]
+    return _execute(cfg, queries, store.connect(), args)
+
+
+def cmd_watch_add(args: argparse.Namespace) -> int:
+    connection = store.connect()
+    added = 0
+    for term in args.term:
+        term = term.strip()
+        if not term:
+            continue
+        if store.add_watch(connection, term):
+            print(f"watching: {term}")
+            added += 1
+        else:
+            print(f"already watched: {term}")
+    return 0 if added or args.term else 1
+
+
+def cmd_watch_list(args: argparse.Namespace) -> int:
+    rows = store.list_watches(store.connect())
+    if not rows:
+        print("no watches yet")
+        return 0
+    for ident, term in rows:
+        print(f"{ident:>3}  {term}")
+    return 0
+
+
+def cmd_watch_rm(args: argparse.Namespace) -> int:
+    connection = store.connect()
+    removed = [i for i in args.id if store.remove_watch(connection, i)]
+    print(f"removed {len(removed)} watch(es)")
+    return 0
+
+
+def cmd_watch_run(args: argparse.Namespace) -> int:
+    connection = store.connect()
+    terms = store.watch_terms(connection)
+    if not terms:
+        return _fail("no watches yet, add one with: dowse watch add \"term\"")
+    cfg = config_module.load()
+    _apply_overrides(cfg, args)
+    if len(terms) > WATCH_MAX_TERMS:
+        print(f"using the first {WATCH_MAX_TERMS} watches")
+    return _execute(cfg, terms[:WATCH_MAX_TERMS], connection, args)
+
+
+def _run_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("-n", "--max", type=int, help=f"how many tools (default 10, cap {HARD_CAP})")
+    parser.add_argument("--min-stars", type=int, help="override the minimum GitHub stars")
+    parser.add_argument("--max-stars", type=int, help="override the maximum GitHub stars")
+    parser.add_argument("--max-push-age", type=int, metavar="DAYS",
+                        help="reject repos with no push in this many days")
+    parser.add_argument("--refresh", action="store_true", help="regenerate cached briefs")
+    parser.add_argument("--json", action="store_true", help="emit JSON instead of a terminal table")
+    parser.add_argument("--no-summary", action="store_true", help="skip the model briefs")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="dowse",
@@ -158,16 +220,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     run = sub.add_parser("run", help=f"discover up to {HARD_CAP} new tools and write a report")
-    run.add_argument("-n", "--max", type=int, help=f"how many tools (default 10, cap {HARD_CAP})")
     run.add_argument("-q", "--query", action="append", metavar="TERM",
                      help="search a specific term instead of the rotation, repeatable")
-    run.add_argument("--min-stars", type=int, help="override the minimum GitHub stars")
-    run.add_argument("--max-stars", type=int, help="override the maximum GitHub stars")
-    run.add_argument("--max-push-age", type=int, metavar="DAYS",
-                     help="reject repos with no push in this many days")
-    run.add_argument("--refresh", action="store_true", help="regenerate cached briefs")
-    run.add_argument("--json", action="store_true", help="emit JSON instead of a terminal table")
-    run.add_argument("--no-summary", action="store_true", help="skip the model briefs")
+    _run_args(run)
     run.set_defaults(func=cmd_run)
 
     sub.add_parser("init", help="write the default config").set_defaults(func=cmd_init)
@@ -177,6 +232,24 @@ def build_parser() -> argparse.ArgumentParser:
     history = sub.add_parser("history", help="list past reports")
     history.add_argument("-l", "--limit", type=int, default=20)
     history.set_defaults(func=cmd_history)
+
+    watch = sub.add_parser("watch", help="saved searches")
+    watch_sub = watch.add_subparsers(dest="watch_command", required=True)
+
+    watch_add = watch_sub.add_parser("add", help="save a search term")
+    watch_add.add_argument("term", nargs="+")
+    watch_add.set_defaults(func=cmd_watch_add)
+
+    watch_sub.add_parser("list", help="list saved searches").set_defaults(func=cmd_watch_list)
+
+    watch_rm = watch_sub.add_parser("rm", help="remove saved searches by id")
+    watch_rm.add_argument("id", nargs="+", type=int)
+    watch_rm.set_defaults(func=cmd_watch_rm)
+
+    watch_run = watch_sub.add_parser("run", help="run the saved searches")
+    _run_args(watch_run)
+    watch_run.set_defaults(func=cmd_watch_run)
+
     return parser
 
 

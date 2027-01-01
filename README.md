@@ -32,8 +32,9 @@ It runs when you ask it to. No daemon, no schedule, no account, no telemetry.
    repo with 200 stars outranks a four-year-old repo with 5000.
 2. **A ceiling, not just a floor.** `max_stars` defaults to 100 so the report stays
    on unknown tooling rather than the projects everyone already knows.
-3. **No repeats.** Every reported URL goes into a local SQLite database. A tool is
-   never shown twice, across runs or across months.
+3. **No repeats.** Every reported repository goes into a local SQLite database
+   keyed by repository identity, not raw URL. A tool is never shown twice, across
+   runs, months or sources.
 4. **Readable by a beginner.** Each entry carries five lines: what it is, what you
    can do with it, one advantage, one limitation, and its legal status.
 5. **Yours to shape.** Topics, keywords, star bounds, age limit and provider all
@@ -97,6 +98,20 @@ three terms per run.
 The star ceiling still applies in search mode, so raise it with `--max-stars`
 when a narrow term returns too few hits.
 
+## Watches
+
+A watch is a saved search. `watch run` executes the saved terms and only reports
+repositories that have not been reported before.
+
+    dowse watch add "bios unlock"
+    dowse watch add "spi programmer" "jtag"
+    dowse watch list
+    dowse watch run
+    dowse watch rm 1
+
+Up to three watches run per invocation. `watch run` accepts the same overrides as
+`run`, including `--json` and `--max-stars`.
+
 `max_push_age_days` (default 120) also applies: a repository with no push in that many days is dropped, because a dead tool wastes more time than an unknown one.
 
 
@@ -110,6 +125,8 @@ when a narrow term returns too few hits.
 | `dowse run --max-push-age 60` | reject repos with no recent push |
 | `dowse run --refresh` | regenerate cached briefs |
 | `dowse run --json` | emit JSON and write a .json report |
+| `dowse watch add TERM` | save a search term |
+| `dowse watch run` | run the saved searches |
 | `dowse run --no-summary` | skip the model briefs |
 | `dowse init` | write the default config |
 | `dowse doctor` | check Python, config, key and report directory |

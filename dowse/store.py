@@ -1,4 +1,4 @@
-"""SQLite history of reported URLs, cached briefs and written reports."""
+"""SQLite history of reported URLs, cached briefs, watches and reports."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ def connect() -> sqlite3.Connection:
     connection.execute(
         "CREATE TABLE IF NOT EXISTS reports (path TEXT PRIMARY KEY, ts TEXT NOT NULL, found INTEGER)"
     )
+    connection.execute("CREATE TABLE IF NOT EXISTS watches (id INTEGER PRIMARY KEY AUTOINCREMENT, term TEXT UNIQUE NOT NULL, ts TEXT NOT NULL)")
     connection.commit()
     return connection
 
@@ -57,6 +58,33 @@ def history(connection: sqlite3.Connection, limit: int = 20) -> list[tuple[str, 
     return connection.execute(
         "SELECT path, ts, found FROM reports ORDER BY ts DESC LIMIT ?", (limit,)
     ).fetchall()
+
+
+def add_watch(connection: sqlite3.Connection, term: str) -> bool:
+    """Add a watch term. False when it already exists."""
+    try:
+        connection.execute(
+            "INSERT INTO watches (term, ts) VALUES (?, ?)",
+            (term, datetime.now(timezone.utc).isoformat()),
+        )
+        connection.commit()
+        return True
+    except sqlite3.IntegrityError:
+        return False
+
+
+def list_watches(connection: sqlite3.Connection) -> list[tuple[int, str]]:
+    return connection.execute("SELECT id, term FROM watches ORDER BY id").fetchall()
+
+
+def remove_watch(connection: sqlite3.Connection, ident: int) -> bool:
+    cursor = connection.execute("DELETE FROM watches WHERE id = ?", (ident,))
+    connection.commit()
+    return cursor.rowcount > 0
+
+
+def watch_terms(connection: sqlite3.Connection) -> list[str]:
+    return [row[0] for row in connection.execute("SELECT term FROM watches ORDER BY id").fetchall()]
 
 
 def prune(connection: sqlite3.Connection) -> int:
