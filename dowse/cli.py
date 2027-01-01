@@ -49,7 +49,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
 
 
 def cmd_prune(args: argparse.Namespace) -> int:
-    print(f"cleared {store.prune(store.connect())} seen entries")
+    print(f"cleared {store.prune(store.connect())} seen entries and the brief cache")
     return 0
 
 
@@ -61,6 +61,19 @@ def cmd_history(args: argparse.Namespace) -> int:
     for path, stamp, found in rows:
         print(f"{stamp[:19]}  {found:>3} tools  {path}")
     return 0
+
+
+def _brief(cfg: dict, item: dict, connection, refresh: bool) -> str:
+    """Return a brief, reusing the cached one unless a refresh is requested."""
+    if not refresh:
+        cached = store.get_brief(connection, item["url"])
+        if cached:
+            return cached
+    text = summarize(cfg, item)
+    if not text.startswith("("):
+        store.set_brief(connection, item["url"], text)
+        connection.commit()
+    return text
 
 
 def cmd_run(args: argparse.Namespace) -> int:
@@ -101,9 +114,13 @@ def cmd_run(args: argparse.Namespace) -> int:
     use_llm = cfg["output"]["summarize"] and available(cfg)
     summaries = []
     for item in picked:
+        cached = None if args.refresh else store.get_brief(connection, item["url"])
+        if cached:
+            summaries.append(cached)
+            continue
         if use_llm:
             print(f"summarizing {item['name']}")
-            summaries.append(summarize(cfg, item))
+            summaries.append(_brief(cfg, item, connection, True))
         else:
             summaries.append("")
 
@@ -134,6 +151,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--max-stars", type=int, help="override the maximum GitHub stars")
     run.add_argument("--max-push-age", type=int, metavar="DAYS",
                      help="reject repos with no push in this many days")
+    run.add_argument("--refresh", action="store_true", help="regenerate cached briefs")
     run.add_argument("--no-summary", action="store_true", help="skip the model briefs")
     run.set_defaults(func=cmd_run)
 

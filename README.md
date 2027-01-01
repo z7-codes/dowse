@@ -108,6 +108,7 @@ when a narrow term returns too few hits.
 | `dowse run -q TERM` | search one term instead of the rotation |
 | `dowse run -n 5` | fewer results |
 | `dowse run --max-push-age 60` | reject repos with no recent push |
+| `dowse run --refresh` | regenerate cached briefs |
 | `dowse run --no-summary` | skip the model briefs |
 | `dowse init` | write the default config |
 | `dowse doctor` | check Python, config, key and report directory |
@@ -117,6 +118,10 @@ when a narrow term returns too few hits.
 Results are capped at 10 per run. `run` samples a rotating slice of the topic and
 keyword lists, so one invocation stays inside the API rate limits while coverage
 still rotates day to day.
+
+## Brief cache
+
+Every brief is stored in the local SQLite database keyed by repository URL, so a tool seen again is not re-summarised. `--refresh` regenerates it, `dowse prune` clears the cache along with the seen list.
 
 ## Report format
 
