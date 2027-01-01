@@ -96,14 +96,16 @@ def cmd_run(args: argparse.Namespace) -> int:
     now = datetime.now()
     connection = store.connect()
     seen = lambda url: store.is_seen(connection, url)  # noqa: E731
+    quiet = args.json
 
-    if queries:
-        print(f"searching: {', '.join(queries)}")
-    else:
-        print(
-            f"collecting ({cfg['sources']['per_run_topics']} topics, "
-            f"{cfg['sources']['per_run_keywords']} keywords, plus feeds)"
-        )
+    if not quiet:
+        if queries:
+            print(f"searching: {', '.join(queries)}")
+        else:
+            print(
+                f"collecting ({cfg['sources']['per_run_topics']} topics, "
+                f"{cfg['sources']['per_run_keywords']} keywords, plus feeds)"
+            )
 
     ranked = rank(sources.collect(cfg, now, queries or None), cfg, now, seen)
     picked = ranked[: cfg["output"]["max_tools"]]
@@ -119,19 +121,29 @@ def cmd_run(args: argparse.Namespace) -> int:
             summaries.append(cached)
             continue
         if use_llm:
-            print(f"summarizing {item['name']}")
+            if not quiet:
+                print(f"summarizing {item['name']}")
             summaries.append(_brief(cfg, item, connection, True))
         else:
             summaries.append("")
 
-    render.terminal(picked, summaries)
-    body = render.markdown(picked, summaries, now, " / ".join(queries))
-    path = render.write(cfg["output"]["report_dir"], body, now)
+    title = " / ".join(queries)
+    if quiet:
+        body, suffix = render.as_json(picked, summaries, now, title), ".json"
+    else:
+        render.terminal(picked, summaries)
+        body, suffix = render.markdown(picked, summaries, now, title), ".md"
+
+    path = render.write(cfg["output"]["report_dir"], body, now, suffix)
     for item in picked:
         store.mark_seen(connection, item["url"])
     connection.commit()
     store.record_report(connection, path, len(picked))
-    print(f"report: {path}")
+
+    if quiet:
+        print(body)
+    else:
+        print(f"report: {path}")
     return 0
 
 
@@ -152,6 +164,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--max-push-age", type=int, metavar="DAYS",
                      help="reject repos with no push in this many days")
     run.add_argument("--refresh", action="store_true", help="regenerate cached briefs")
+    run.add_argument("--json", action="store_true", help="emit JSON instead of a terminal table")
     run.add_argument("--no-summary", action="store_true", help="skip the model briefs")
     run.set_defaults(func=cmd_run)
 

@@ -109,6 +109,7 @@ when a narrow term returns too few hits.
 | `dowse run -n 5` | fewer results |
 | `dowse run --max-push-age 60` | reject repos with no recent push |
 | `dowse run --refresh` | regenerate cached briefs |
+| `dowse run --json` | emit JSON and write a .json report |
 | `dowse run --no-summary` | skip the model briefs |
 | `dowse init` | write the default config |
 | `dowse doctor` | check Python, config, key and report directory |
@@ -122,6 +123,10 @@ still rotates day to day.
 ## Brief cache
 
 Every brief is stored in the local SQLite database keyed by repository URL, so a tool seen again is not re-summarised. `--refresh` regenerates it, `dowse prune` clears the cache along with the seen list.
+
+## Machine-readable output
+
+`--json` suppresses the terminal table, prints a JSON document and writes a `.json` report instead of markdown. Fields: name, url, source, category, stars, created, pushed, score, and a `brief` object with one key per line.
 
 ## Report format
 

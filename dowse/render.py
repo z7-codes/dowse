@@ -1,7 +1,8 @@
-"""Terminal and markdown output."""
+"""Terminal, markdown and JSON output."""
 
 from __future__ import annotations
 
+import json
 import os
 from datetime import datetime
 
@@ -54,8 +55,36 @@ def markdown(items: list[dict], summaries: list[str], now: datetime, title: str 
     return "\n".join(lines)
 
 
-def write(report_dir: str, body: str, now: datetime) -> str:
-    path = os.path.join(report_dir, f"{now:%Y-%m-%d_%H%M%S}.md")
+def as_json(items: list[dict], summaries: list[str], now: datetime, title: str = "") -> str:
+    """Machine-readable form of a report."""
+    records = []
+    for item, summary in zip(items, summaries):
+        parts = _lines(summary)
+        records.append(
+            {
+                "name": item["name"],
+                "url": item["url"],
+                "source": item["source"],
+                "category": item["category"],
+                "stars": item.get("stars", 0),
+                "created": item.get("created").isoformat() if item.get("created") else None,
+                "pushed": item.get("pushed").isoformat() if item.get("pushed") else None,
+                "score": round(item.get("score", 0.0), 4),
+                "brief": {
+                    label.lower().replace(" ", "_"): line
+                    for label, line in zip(LABELS, parts)
+                },
+                "brief_raw": summary,
+            }
+        )
+    return json.dumps(
+        {"generated_at": now.isoformat(timespec="seconds"), "query": title, "tools": records},
+        indent=2,
+    )
+
+
+def write(report_dir: str, body: str, now: datetime, suffix: str = ".md") -> str:
+    path = os.path.join(report_dir, f"{now:%Y-%m-%d_%H%M%S}{suffix}")
     with open(path, "w", encoding="utf-8") as handle:
         handle.write(body)
     return path
